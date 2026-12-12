@@ -1,3 +1,20 @@
+## 0.8.0
+
+- **Target Android ABI Selection (`--abi` / `-a`)**:
+  - Added interactive ABI selection (`Prompts.selectAbi()`) and `--abi` / `-a` CLI flag supporting `universal`, `arm64-v8a`, `armeabi-v7a`, and `x86_64` (plus aliases like `arm64`, `armeabi`, `x64`).
+  - Passes `--target-platform` for Flutter builds and `-Pandroid.injected.build.abi=<abi>` for Native Android Gradle builds.
+  - Updated `ApkLocator` and `AndroidApkLocator` to match and prioritize APKs for the selected ABI.
+- **Minimalist Dark Web UI Overhaul & Mobile Viewport Fix**:
+  - Redesigned the embedded Web Dashboard with a restrained obsidian/zinc dark theme, native system/monospace typography (zero external font requests over LAN), and inline SVG icons.
+  - Fixed mobile browser overflow where `100vh` extended beneath bottom browser bars/controls by switching to `100dvh` (+ `visualViewport` fallback), `viewport-fit=cover`, `env(safe-area-inset-*)`, `min-height: 0` scrollable containers, and `margin: auto` centering for File Sharer mode.
+  - Added live build timer, scrollable build spec strip (with ABI), **Rebuild** button (`POST /api/rebuild`), **Copy Link** actions, log filtering (`All` / `Errors` / `/` search), line wrap & follow toggles, `.log` download, Web Audio completion chime, and dual `APK Download`/`Dashboard` + `Tunnel`/`LAN` QR switching.
+- **Bug Fixes**:
+  - Fixed `StateError: Stream has already been listened to` on rebuild (`r`) or config restart (`c`) by using a shared pause/resume broadcast stream over `stdin`, plus clean `Ctrl+C` shutdown of active builds, servers, and tunnels.
+  - Fixed SSE log deduplication dropping legitimate repeated log lines by adding sequential `id:` events in `LogManager` and preventing `ConcurrentModificationError`.
+  - Fixed `ApkLocator` timestamp scoring bug where epoch time overshadowed flavor/mode relevance, and enabled flavor/mode/ABI scoring in `AndroidApkLocator`.
+  - Fixed `FlavorDiscovery` for Native Android projects (`app/build.gradle[.kts]`) and ignored commented `productFlavors` blocks.
+  - Awaited Gradle stdout/stderr stream flush in `AndroidBuildManager`, enabled `allowMalformed: true` UTF-8 decoding, fixed file-sharing `/status` version reporting, and fixed pure-Dart `pubspec.yaml` detection.
+
 ## 0.7.4
 
 - Added Clean Build prompt option for Flutter builds (`Prompts.selectCleanBuild()`).

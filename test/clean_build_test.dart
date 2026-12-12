@@ -16,6 +16,7 @@ void main() {
         final manager = BuildManager(
           projectRoot: tempDir.path,
           config: BuildConfig(entryPoint: 'lib/main.dart', mode: BuildMode.release),
+          environment: {'PUB_CACHE': '${tempDir.path}/pub_cache'},
         );
 
         final logs = <String>[];

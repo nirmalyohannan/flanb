@@ -47,7 +47,7 @@ class TunnelService {
 
       // Stream stdout to parse public URL and capture error context
       _process!.stdout
-          .transform(utf8.decoder)
+          .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter())
           .listen((line) {
         if (line.trim().isNotEmpty) {
@@ -61,7 +61,7 @@ class TunnelService {
 
       // Stream stderr to parse public URL and capture error context
       _process!.stderr
-          .transform(utf8.decoder)
+          .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter())
           .listen((line) {
         if (line.trim().isNotEmpty) {
@@ -112,6 +112,8 @@ class TunnelService {
         return [
           '-o',
           'StrictHostKeyChecking=no',
+          '-o',
+          'BatchMode=yes',
           '-R',
           '80:localhost:$port',
           'nokey@localhost.run',
@@ -129,7 +131,7 @@ class TunnelService {
         return match?.group(0);
 
       case TunnelProvider.ngrok:
-        final match = RegExp(r'https://[a-zA-Z0-9\-]+\.(?:ngrok-free\.app|ngrok\.io|ngrok\.app)').firstMatch(line);
+        final match = RegExp(r'https://[a-zA-Z0-9\-]+\.(?:ngrok-free\.(?:app|dev)|ngrok\.(?:io|app|dev))').firstMatch(line);
         return match?.group(0);
 
       case TunnelProvider.localtunnel:

@@ -72,7 +72,7 @@ class QrGenerator {
       buffer.write('</svg>');
       return buffer.toString();
     } catch (e) {
-      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="10" y="50" fill="#red">QR Error</text></svg>';
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="10" y="50" fill="#ef4444">QR Error</text></svg>';
     }
   }
 }

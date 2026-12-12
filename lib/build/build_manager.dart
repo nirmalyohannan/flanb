@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:path/path.dart' as p;
 import 'build_config.dart';
 
 enum BuildStatus {
@@ -16,6 +17,7 @@ enum BuildStatus {
 class BuildManager {
   final String projectRoot;
   final BuildConfig config;
+  final Map<String, String>? environment;
 
   BuildStatus status = BuildStatus.idle;
   int? exitCode;
@@ -26,6 +28,7 @@ class BuildManager {
   BuildManager({
     required this.projectRoot,
     required this.config,
+    this.environment,
   });
 
   /// Executes clean build commands before building:
@@ -47,7 +50,7 @@ class BuildManager {
     if (!res2) onLog?.call('⚠ flutter clean warning (continuing clean sequence)');
 
     // 3. Remove pubspec.lock
-    final lockFile = File('$projectRoot/pubspec.lock');
+    final lockFile = File(p.join(projectRoot, 'pubspec.lock'));
     if (lockFile.existsSync()) {
       onLog?.call('▶ Deleting pubspec.lock...');
       try {
@@ -82,22 +85,23 @@ class BuildManager {
         executable,
         arguments,
         workingDirectory: projectRoot,
+        environment: environment,
         runInShell: Platform.isWindows,
       );
 
       final stdoutFuture = proc.stdout
-          .transform(utf8.decoder)
+          .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter())
           .listen((line) {
         onLog?.call(line);
-      }).asFuture();
+      }).asFuture<void>();
 
       final stderrFuture = proc.stderr
-          .transform(utf8.decoder)
+          .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter())
           .listen((line) {
         onLog?.call('[ERR] $line');
-      }).asFuture();
+      }).asFuture<void>();
 
       await Future.wait([stdoutFuture, stderrFuture]);
       final code = await proc.exitCode;
@@ -124,22 +128,23 @@ class BuildManager {
         'flutter',
         args,
         workingDirectory: projectRoot,
+        environment: environment,
         runInShell: Platform.isWindows,
       );
 
       final stdoutFuture = _process!.stdout
-          .transform(utf8.decoder)
+          .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter())
           .listen((line) {
         onLog?.call(line);
-      }).asFuture();
+      }).asFuture<void>();
 
       final stderrFuture = _process!.stderr
-          .transform(utf8.decoder)
+          .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter())
           .listen((line) {
         onLog?.call('[ERR] $line');
-      }).asFuture();
+      }).asFuture<void>();
 
       await Future.wait([stdoutFuture, stderrFuture]);
       exitCode = await _process!.exitCode;

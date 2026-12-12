@@ -19,6 +19,9 @@ class FlanbRoutes {
   final String? Function()? getTunnelUrl;
   final String? Function()? getPrimaryLanUrl;
   final File? customSharedFile;
+  final bool cleanBuild;
+  final bool Function()? onRebuild;
+  final bool Function()? canRebuild;
 
   FlanbRoutes({
     required this.projectName,
@@ -30,6 +33,9 @@ class FlanbRoutes {
     this.getTunnelUrl,
     this.getPrimaryLanUrl,
     this.customSharedFile,
+    this.cleanBuild = false,
+    this.onRebuild,
+    this.canRebuild,
   });
 
   String? get activeTunnelUrl => getTunnelUrl?.call();
@@ -70,7 +76,7 @@ class FlanbRoutes {
           'isFileSharing': true,
           'status': 'serving',
           'projectName': 'FLANB File Sharer',
-          'projectVersion': '0.6.6',
+          'projectVersion': projectVersion,
           'fileName': fileName,
           'fileSize': fileSize,
           'apkAvailable': true,
@@ -81,6 +87,7 @@ class FlanbRoutes {
           'serverMode': (currentTunnel != null && currentTunnel.isNotEmpty)
               ? 'Public Tunnel'
               : 'Local LAN Server',
+          'canRebuild': false,
         };
 
         return Response.ok(
@@ -100,6 +107,11 @@ class FlanbRoutes {
         'flavor': buildConfig.flavor ?? 'default',
         'entryPoint': buildConfig.entryPoint,
         'mode': buildConfig.mode.name,
+        'abi': buildConfig.abi.cliName,
+        'abiLabel': buildConfig.abi.displayName,
+        'cleanBuild': cleanBuild,
+        'buildStartTime': buildManager.startTime?.millisecondsSinceEpoch,
+        'buildEndTime': buildManager.endTime?.millisecondsSinceEpoch,
         'apkAvailable': apkExists,
         'apkName': apkExists ? p.basename(apkFile.path) : null,
         'apkSize': apkExists ? apkFile.lengthSync() : null,
@@ -108,10 +120,44 @@ class FlanbRoutes {
         'serverMode': (currentTunnel != null && currentTunnel.isNotEmpty)
             ? 'Public Tunnel'
             : 'Local LAN Server',
+        'canRebuild': canRebuild?.call() ?? (onRebuild != null),
       };
 
       return Response.ok(
         jsonEncode(data),
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+
+    // Trigger rebuild from Web UI
+    app.post('/api/rebuild', (Request request) {
+      if (customSharedFile != null) {
+        return Response(
+          400,
+          body: jsonEncode({'ok': false, 'error': 'Rebuild is not available in file sharing mode.'}),
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (buildManager.status == BuildStatus.building) {
+        return Response(
+          409,
+          body: jsonEncode({'ok': false, 'error': 'Build is already in progress.'}),
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      final triggered = onRebuild?.call() ?? false;
+      if (!triggered) {
+        return Response(
+          409,
+          body: jsonEncode({'ok': false, 'error': 'Rebuild trigger is unavailable in the current state.'}),
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      return Response.ok(
+        jsonEncode({'ok': true}),
         headers: {'content-type': 'application/json; charset=utf-8'},
       );
     });
@@ -139,26 +185,37 @@ class FlanbRoutes {
 
     // Serve SVG QR code for the given target URL (defaults to /download)
     app.get('/qr', (Request request) {
-      final queryUrl = request.requestedUri.queryParameters['url'];
+      final params = request.requestedUri.queryParameters;
+      final queryUrl = params['url'];
+      final target = params['target'];
+      final page = params['page'];
       final currentTunnel = activeTunnelUrl;
       final currentLan = activePrimaryLanUrl;
+      final suffix = page == 'dashboard' ? '' : '/download';
 
       String targetUrl;
       if (queryUrl != null && queryUrl.isNotEmpty) {
         targetUrl = queryUrl;
+      } else if (target == 'lan' && currentLan != null && currentLan.isNotEmpty) {
+        targetUrl = '$currentLan$suffix';
+      } else if (target == 'tunnel' && currentTunnel != null && currentTunnel.isNotEmpty) {
+        targetUrl = '$currentTunnel$suffix';
       } else if (currentTunnel != null && currentTunnel.isNotEmpty) {
-        targetUrl = '$currentTunnel/download';
+        targetUrl = '$currentTunnel$suffix';
       } else if (currentLan != null && currentLan.isNotEmpty) {
-        targetUrl = '$currentLan/download';
+        targetUrl = '$currentLan$suffix';
       } else {
-        targetUrl = request.requestedUri.resolve('/download').toString();
+        targetUrl = request.requestedUri.resolve(suffix.isEmpty ? '/' : suffix).toString();
       }
 
       final svgContent = QrGenerator.renderSvgQr(targetUrl);
 
       return Response.ok(
         svgContent,
-        headers: {'content-type': 'image/svg+xml; charset=utf-8'},
+        headers: {
+          'content-type': 'image/svg+xml; charset=utf-8',
+          'cache-control': 'no-store',
+        },
       );
     });
 

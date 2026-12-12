@@ -83,5 +83,28 @@ android {
       final flavors = FlavorDiscovery.discover(tempDir.path);
       expect(flavors, isEmpty);
     });
+
+    test('discovers flavors in Native Android app/build.gradle.kts and ignores comments', () {
+      final appDir = Directory(p.join(tempDir.path, 'app'))..createSync(recursive: true);
+      File(p.join(appDir.path, 'build.gradle.kts')).writeAsStringSync('''
+// productFlavors { create("fake") {} }
+android {
+    /* productFlavors {
+        create("commentedOut") {}
+    } */
+    productFlavors {
+        create("free") {
+            dimension = "tier"
+        }
+        create("pro") {
+            dimension = "tier"
+        }
+    }
+}
+''');
+
+      final flavors = FlavorDiscovery.discover(tempDir.path);
+      expect(flavors, equals(['free', 'pro']));
+    });
   });
 }

@@ -91,7 +91,8 @@ class NetworkUtils {
 
   /// Attempts to find an available port starting at [preferredPort].
   static Future<int> findAvailablePort(int preferredPort) async {
-    for (int port = preferredPort; port < preferredPort + 50; port++) {
+    final startPort = (preferredPort < 1 || preferredPort > 65535) ? 8080 : preferredPort;
+    for (int port = startPort; port < startPort + 50 && port <= 65535; port++) {
       try {
         final socket = await ServerSocket.bind(InternetAddress.anyIPv4, port);
         await socket.close();
@@ -100,6 +101,6 @@ class NetworkUtils {
         // Port is occupied, try next
       }
     }
-    return preferredPort;
+    return startPort;
   }
 }

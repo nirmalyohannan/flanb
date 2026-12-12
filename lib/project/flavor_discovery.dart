@@ -26,20 +26,21 @@ class FlavorDiscovery {
     'compileSdkVersion',
   };
 
-  /// Discovers Android product flavors in the given Flutter project root directory.
+  /// Discovers Android product flavors in the given Flutter or Native Android project root directory.
   /// Returns a list of flavor names, or an empty list if none are found.
   static List<String> discover(String projectRoot) {
-    final groovyFile = File(p.join(projectRoot, 'android', 'app', 'build.gradle'));
-    final ktsFile = File(p.join(projectRoot, 'android', 'app', 'build.gradle.kts'));
+    final candidateFiles = [
+      File(p.join(projectRoot, 'android', 'app', 'build.gradle')),
+      File(p.join(projectRoot, 'android', 'app', 'build.gradle.kts')),
+      File(p.join(projectRoot, 'app', 'build.gradle')),
+      File(p.join(projectRoot, 'app', 'build.gradle.kts')),
+    ];
 
-    if (groovyFile.existsSync()) {
-      final flavors = _parseGradleFile(groovyFile.readAsStringSync());
-      if (flavors.isNotEmpty) return flavors;
-    }
-
-    if (ktsFile.existsSync()) {
-      final flavors = _parseGradleFile(ktsFile.readAsStringSync());
-      if (flavors.isNotEmpty) return flavors;
+    for (final file in candidateFiles) {
+      if (file.existsSync()) {
+        final flavors = _parseGradleFile(file.readAsStringSync());
+        if (flavors.isNotEmpty) return flavors;
+      }
     }
 
     return [];
@@ -47,16 +48,21 @@ class FlavorDiscovery {
 
   /// Extracts the content between matching { and } braces for a named block.
   static String? _extractBlock(String content, String blockName) {
-    final index = content.indexOf(blockName);
-    if (index == -1) return null;
+    // Strip line comments and block comments so commented examples don't match.
+    final stripped = content
+        .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
+        .replaceAll(RegExp(r'//.*$', multiLine: true), '');
 
-    final openBraceIndex = content.indexOf('{', index);
+    final match = RegExp('\\b$blockName\\s*\\{').firstMatch(stripped);
+    if (match == null) return null;
+
+    final openBraceIndex = stripped.indexOf('{', match.start);
     if (openBraceIndex == -1) return null;
 
     int depth = 1;
     int i = openBraceIndex + 1;
-    while (i < content.length && depth > 0) {
-      final char = content[i];
+    while (i < stripped.length && depth > 0) {
+      final char = stripped[i];
       if (char == '{') {
         depth++;
       } else if (char == '}') {
@@ -66,7 +72,7 @@ class FlavorDiscovery {
     }
 
     if (depth == 0) {
-      return content.substring(openBraceIndex + 1, i - 1);
+      return stripped.substring(openBraceIndex + 1, i - 1);
     }
 
     return null;

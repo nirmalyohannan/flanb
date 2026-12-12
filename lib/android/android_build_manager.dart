@@ -7,6 +7,7 @@ class AndroidBuildManager {
   final String projectRoot;
   final String? flavor;
   final BuildMode mode;
+  final BuildAbi abi;
 
   Process? _process;
 
@@ -14,6 +15,7 @@ class AndroidBuildManager {
     required this.projectRoot,
     this.flavor,
     required this.mode,
+    this.abi = BuildAbi.universal,
   });
 
   /// Computes the Gradle assemble task name (e.g. assembleRelease, assembleDevelopmentRelease).
@@ -26,21 +28,22 @@ class AndroidBuildManager {
     return 'assemble$modeCapitalized';
   }
 
+  /// Builds the exact Gradle arguments for this configuration.
+  List<String> get gradleArgs {
+    final args = <String>[taskName];
+    if (abi.androidAbiName != null) {
+      args.add('-Pandroid.injected.build.abi=${abi.androidAbiName!}');
+    }
+    return args;
+  }
+
   /// Builds the Native Android project using gradlew (or system gradle).
   Future<bool> build({required void Function(String line) onLog}) async {
     final wrapper = Platform.isWindows ? 'gradlew.bat' : './gradlew';
     final wrapperFile = File(p.join(projectRoot, Platform.isWindows ? 'gradlew.bat' : 'gradlew'));
 
-    String executable;
-    List<String> args;
-
-    if (wrapperFile.existsSync()) {
-      executable = wrapper;
-      args = [taskName];
-    } else {
-      executable = 'gradle';
-      args = [taskName];
-    }
+    final String executable = wrapperFile.existsSync() ? wrapper : 'gradle';
+    final List<String> args = gradleArgs;
 
     onLog('[INFO] Executing Gradle command: $executable ${args.join(' ')}');
 
@@ -52,14 +55,21 @@ class AndroidBuildManager {
         runInShell: true,
       );
 
-      _process!.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
+      final stdoutFuture = _process!.stdout
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .transform(const LineSplitter())
+          .listen((line) {
         onLog(line);
-      });
+      }).asFuture<void>();
 
-      _process!.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
+      final stderrFuture = _process!.stderr
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .transform(const LineSplitter())
+          .listen((line) {
         onLog('[ERR] $line');
-      });
+      }).asFuture<void>();
 
+      await Future.wait([stdoutFuture, stderrFuture]);
       final exitCode = await _process!.exitCode;
       _process = null;
 

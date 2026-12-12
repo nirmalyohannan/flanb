@@ -20,7 +20,9 @@ class EntrypointDiscovery {
             try {
               final content = entity.readAsStringSync();
               if (RegExp(r'\bvoid\s+main\b|\bmain\s*\(').hasMatch(content)) {
-                final relativePath = p.relative(entity.path, from: projectRoot);
+                final relativePath = p.posix.joinAll(
+                  p.split(p.relative(entity.path, from: projectRoot)),
+                );
                 candidates.add(relativePath);
               }
             } catch (_) {

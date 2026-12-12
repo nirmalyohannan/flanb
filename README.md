@@ -157,6 +157,7 @@ flanb --non-interactive --open-browser
 | `--flavor` | `-f` | Product flavor (e.g., `staging`, `dev`, `prod`) | `null` (no flavor) |
 | `--target` | `-t` | Main Dart entry point for Flutter (e.g., `lib/main_dev.dart`) | `lib/main.dart` |
 | `--mode` | `-m` | Build mode (`release`, `debug`, `profile`) | `release` |
+| `--abi` | `-a` | Target Android ABI (`universal`, `arm64-v8a`, `armeabi-v7a`, `x86_64`) | `universal` |
 | `--port` | `-p` | Local HTTP server port | `8080` |
 | `--tunnel` | `-u` | Public HTTP tunnel (`cloudflared`, `ngrok`, `lt`, `ssh`, `none`) | `none` |
 | `--clean` | `-c` | Perform clean build (`pub cache clean`, `rm lockfile`, `pub get`) | `false` |

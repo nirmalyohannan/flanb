@@ -18,6 +18,8 @@ class LanServer {
   String? tunnelUrl;
   String? primaryLanUrl;
   final File? customSharedFile;
+  final bool cleanBuild;
+  bool Function()? onRebuild;
 
   HttpServer? _server;
   int? _actualPort;
@@ -33,6 +35,8 @@ class LanServer {
     this.tunnelUrl,
     this.primaryLanUrl,
     this.customSharedFile,
+    this.cleanBuild = false,
+    this.onRebuild,
   });
 
   int get port => _actualPort ?? requestedPort;
@@ -60,6 +64,9 @@ class LanServer {
       getTunnelUrl: () => tunnelUrl,
       getPrimaryLanUrl: () => primaryLanUrl,
       customSharedFile: customSharedFile,
+      cleanBuild: cleanBuild,
+      onRebuild: () => onRebuild?.call() ?? false,
+      canRebuild: () => onRebuild != null,
     );
 
     // CORS & quiet pipeline without logRequests() to avoid terminal bloat from web polling

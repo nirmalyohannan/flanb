@@ -56,29 +56,50 @@ class ApkLocator {
 
     final modeStr = config.mode.name.toLowerCase();
     final flavorStr = config.flavor?.toLowerCase();
+    final targetAbi = config.abi.androidAbiName?.toLowerCase();
+    const knownAbis = ['arm64-v8a', 'armeabi-v7a', 'armeabi', 'x86_64', 'x86'];
 
-    // Score candidates based on match relevance
+    // Score candidates based on match relevance, using mtime only as a tiebreaker.
     File? bestMatch;
-    int highestScore = -1;
+    int highestScore = -999999;
+    DateTime bestModified = DateTime.fromMillisecondsSinceEpoch(0);
 
     for (final file in validCandidates) {
       final name = p.basename(file.path).toLowerCase();
       int score = 0;
 
-      if (name.contains(modeStr)) score += 10;
+      if (name.contains(modeStr)) score += 20;
       if (flavorStr != null && flavorStr.isNotEmpty) {
-        if (name.contains(flavorStr)) score += 20;
+        if (name.contains(flavorStr)) score += 40;
       }
+
+      final matchedKnownAbi = knownAbis.any((a) => name.contains(a));
+      if (targetAbi == null) {
+        if (name.contains('universal')) {
+          score += 30;
+        } else if (!matchedKnownAbi) {
+          score += 25;
+        } else {
+          score -= 15;
+        }
+      } else {
+        if (name.contains(targetAbi)) {
+          score += 30;
+        } else if (matchedKnownAbi) {
+          score -= 20;
+        }
+      }
+
       if (name.startsWith('app-')) score += 5;
 
-      // Newer files preferred
+      DateTime modified = DateTime.fromMillisecondsSinceEpoch(0);
       try {
-        final modified = file.lastModifiedSync().millisecondsSinceEpoch;
-        score += (modified ~/ 1000000); // Slight boost for timestamp
+        modified = file.lastModifiedSync();
       } catch (_) {}
 
-      if (score > highestScore) {
+      if (score > highestScore || (score == highestScore && modified.isAfter(bestModified))) {
         highestScore = score;
+        bestModified = modified;
         bestMatch = file;
       }
     }
