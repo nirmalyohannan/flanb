@@ -1,14 +1,18 @@
 import 'package:qr/qr.dart';
 
 class QrGenerator {
+  static QrImage _createQrImage(String data) {
+    final qrCode = QrCode(
+      payload: QrPayload.fromString(data),
+      errorCorrectLevel: QrErrorCorrectLevel.low,
+    );
+    return QrImage(qrCode);
+  }
+
   /// Renders a UTF-8 ANSI string representation of a QR code for terminal output.
   static String renderTerminalQr(String data) {
     try {
-      final qrCode = QrCode.fromData(
-        data: data,
-        errorCorrectLevel: QrErrorCorrectLevel.L,
-      );
-      final qrImage = QrImage(qrCode);
+      final qrImage = _createQrImage(data);
       final count = qrImage.moduleCount;
       final buffer = StringBuffer();
 
@@ -45,11 +49,7 @@ class QrGenerator {
   /// Renders an SVG image representation of a QR code for the web UI.
   static String renderSvgQr(String data) {
     try {
-      final qrCode = QrCode.fromData(
-        data: data,
-        errorCorrectLevel: QrErrorCorrectLevel.L,
-      );
-      final qrImage = QrImage(qrCode);
+      final qrImage = _createQrImage(data);
       final count = qrImage.moduleCount;
       final buffer = StringBuffer();
 
